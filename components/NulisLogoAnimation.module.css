@@ -1,0 +1,180 @@
+.stroke {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.letterN {
+  animation: drawStroke 380ms linear 120ms both;
+}
+
+.letterU {
+  animation: drawStroke 270ms linear 570ms both;
+}
+
+.letterL {
+  animation: drawStroke 250ms linear 910ms both;
+}
+
+.letterIStem {
+  animation: drawStroke 140ms linear 1230ms both;
+}
+
+.letterIDot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dotPop 50ms ease-out 1440ms both;
+}
+
+.letterS {
+  animation: drawStroke 390ms linear 1560ms both;
+}
+
+.pencil {
+  transform-box: view-box;
+  transform-origin: 0px 0px;
+  animation: pencilTrace 2100ms linear 0ms both;
+}
+
+@keyframes drawStroke {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  1% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes dotPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pencilTrace {
+  0% {
+    transform: translate(52px, 214px) rotate(-5deg);
+    opacity: 0;
+  }
+  4% {
+    opacity: 1;
+  }
+  5.7% {
+    transform: translate(63px, 234px) rotate(0deg);
+    opacity: 1;
+  }
+  11.1% {
+    transform: translate(69px, 189px) rotate(1.5deg);
+  }
+  17.2% {
+    transform: translate(86px, 237px) rotate(-1deg);
+  }
+  23.8% {
+    transform: translate(96px, 183px) rotate(2deg);
+  }
+  25.5% {
+    transform: translate(100px, 179px) rotate(-4deg);
+  }
+  27.1% {
+    transform: translate(105px, 198px) rotate(0deg);
+  }
+  31.4% {
+    transform: translate(106px, 224px) rotate(1deg);
+  }
+  35.2% {
+    transform: translate(116px, 233px) rotate(-1.5deg);
+  }
+  40.0% {
+    transform: translate(129px, 198px) rotate(1.5deg);
+  }
+  41.7% {
+    transform: translate(137px, 178px) rotate(-4deg);
+  }
+  43.3% {
+    transform: translate(146px, 186px) rotate(0deg);
+  }
+  51.3% {
+    transform: translate(151px, 231px) rotate(1deg);
+  }
+  55.2% {
+    transform: translate(172px, 224px) rotate(-1deg);
+  }
+  56.9% {
+    transform: translate(171px, 198px) rotate(-4deg);
+  }
+  58.6% {
+    transform: translate(171px, 188px) rotate(0deg);
+  }
+  65.2% {
+    transform: translate(180px, 229px) rotate(1deg);
+  }
+  66.9% {
+    transform: translate(174px, 192px) rotate(-5deg);
+  }
+  68.6% {
+    transform: translate(168.5px, 177.5px) rotate(0deg);
+  }
+  71.0% {
+    transform: translate(168.5px, 177.5px) rotate(0deg);
+  }
+  72.6% {
+    transform: translate(193px, 160px) rotate(-5deg);
+  }
+  74.3% {
+    transform: translate(217px, 174px) rotate(0deg);
+  }
+  78.6% {
+    transform: translate(198px, 180px) rotate(-2deg);
+  }
+  82.4% {
+    transform: translate(195px, 195px) rotate(1deg);
+  }
+  86.2% {
+    transform: translate(207px, 209px) rotate(0deg);
+  }
+  90.0% {
+    transform: translate(213px, 225px) rotate(1.5deg);
+  }
+  92.9% {
+    transform: translate(198px, 226px) rotate(-1.5deg);
+  }
+  96.2% {
+    transform: translate(154px, 180px) rotate(-4deg);
+  }
+  100% {
+    transform: translate(117px, 165px) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stroke,
+  .letterIDot,
+  .pencil {
+    animation: none !important;
+  }
+
+  .stroke {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+
+  .letterIDot {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .pencil {
+    opacity: 1;
+    transform: translate(117px, 165px) rotate(0deg);
+  }
+}
