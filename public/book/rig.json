@@ -1,0 +1,192 @@
+{
+  "version": 1,
+  "bounds": {
+    "w": 56,
+    "l": 40,
+    "h": 14
+  },
+  "center": [
+    27.5,
+    19.5,
+    0.0
+  ],
+  "parts": [
+    {
+      "name": "back_cover",
+      "w": 26,
+      "l": 40,
+      "h": 2,
+      "offset": [
+        30.0,
+        0.0,
+        0.0
+      ],
+      "pivot": [
+        42.5,
+        19.5,
+        0.0
+      ],
+      "axis": null,
+      "slices": "back_cover_slices.png",
+      "voxels": 2080,
+      "normals": "back_cover_normals.png"
+    },
+    {
+      "name": "spine",
+      "w": 2,
+      "l": 40,
+      "h": 7,
+      "offset": [
+        28.0,
+        0.0,
+        0.0
+      ],
+      "pivot": [
+        29.5,
+        19.5,
+        1.0
+      ],
+      "axis": null,
+      "slices": "spine_slices.png",
+      "voxels": 560,
+      "parent": "back_cover",
+      "normals": "spine_normals.png"
+    },
+    {
+      "name": "page_block_right",
+      "w": 24,
+      "l": 38,
+      "h": 4,
+      "offset": [
+        30.0,
+        2.0,
+        2.0
+      ],
+      "pivot": [
+        30.0,
+        19.5,
+        2.0
+      ],
+      "axis": null,
+      "slices": "page_block_right_slices.png",
+      "voxels": 3464,
+      "parent": "back_cover",
+      "normals": "page_block_right_normals.png"
+    },
+    {
+      "name": "front_cover",
+      "w": 28,
+      "l": 40,
+      "h": 7,
+      "offset": [
+        28.0,
+        0.0,
+        7.0
+      ],
+      "pivot": [
+        28.5,
+        19.5,
+        6.5
+      ],
+      "axis": "y",
+      "slices": "front_cover_slices.png",
+      "voxels": 2640,
+      "parent": "spine",
+      "limits": [
+        -178.0,
+        0.0
+      ],
+      "normals": "front_cover_normals.png"
+    },
+    {
+      "name": "page_block_left",
+      "w": 24,
+      "l": 36,
+      "h": 4,
+      "offset": [
+        30.0,
+        2.0,
+        8.0
+      ],
+      "pivot": [
+        30.0,
+        19.5,
+        11.5
+      ],
+      "axis": null,
+      "slices": "page_block_left_slices.png",
+      "voxels": 3456,
+      "parent": "front_cover",
+      "normals": "page_block_left_normals.png"
+    },
+    {
+      "name": "turning_leaf",
+      "w": 24,
+      "l": 36,
+      "h": 2,
+      "offset": [
+        30.0,
+        2.0,
+        6.0
+      ],
+      "pivot": [
+        28.5,
+        19.5,
+        6.5
+      ],
+      "axis": "y",
+      "slices": "turning_leaf_slices.png",
+      "voxels": 1728,
+      "parent": "spine",
+      "limits": [
+        -176.0,
+        0.0
+      ],
+      "normals": "turning_leaf_normals.png"
+    }
+  ],
+  "atlas": {
+    "width": 196,
+    "height": 230,
+    "slices": "atlas_slices.png",
+    "parts": {
+      "back_cover": {
+        "y": 0,
+        "w": 26,
+        "l": 40,
+        "h": 2
+      },
+      "spine": {
+        "y": 40,
+        "w": 2,
+        "l": 40,
+        "h": 7
+      },
+      "page_block_right": {
+        "y": 80,
+        "w": 24,
+        "l": 38,
+        "h": 4
+      },
+      "front_cover": {
+        "y": 118,
+        "w": 28,
+        "l": 40,
+        "h": 7
+      },
+      "page_block_left": {
+        "y": 158,
+        "w": 24,
+        "l": 36,
+        "h": 4
+      },
+      "turning_leaf": {
+        "y": 194,
+        "w": 24,
+        "l": 36,
+        "h": 2
+      }
+    },
+    "normals": "atlas_normals.png"
+  }
+}

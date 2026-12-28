@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader } from "next/font/google";
+import { IBM_Plex_Mono, IBM_Plex_Sans, Silkscreen } from "next/font/google";
 import "./globals.css";
 
-const newsreader = Newsreader({
-  weight: ["400", "500"],
+const silkscreen = Silkscreen({
+  weight: ["400", "700"],
   subsets: ["latin"],
   display: "swap",
-  variable: "--font-newsreader",
+  variable: "--font-silkscreen",
 });
 
 const ibmPlexSans = IBM_Plex_Sans({
@@ -33,7 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="id"
-      className={`${newsreader.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable} h-full bg-paper text-ink antialiased`}
+      className={`${silkscreen.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable} h-full bg-paper text-ink antialiased`}
     >
       <body className="min-h-full flex flex-col bg-paper text-ink font-sans">
         {children}

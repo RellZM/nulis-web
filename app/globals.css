@@ -1,18 +1,19 @@
 @import "tailwindcss";
+@import "lenis/dist/lenis.css";
 
 :root {
   color-scheme: light;
   --paper: #FAF9F6;
   --paper-pure: #FFFFFF;
-  --paper-subtle: #F3F1EC;
-  --paper-inset: #EAE7E0;
-  --rule: #DDD9D0;
-  --rule-strong: #B8B3A8;
+  --paper-subtle: #F2F0EB;
+  --paper-inset: #E5E2DA;
+  --rule: #E5E2DA;
+  --rule-strong: #C9C5BC;
   --ink: #141413;
   --ink-hover: #2E2D2A;
-  --ink-secondary: #403E3A;
+  --ink-secondary: #45433E;
   --ink-muted: #5E5B55;
-  --ink-graphite: #6D6A63;
+  --ink-graphite: #76736B;
 }
 
 @theme inline {
@@ -27,48 +28,52 @@
   --color-ink-secondary: var(--ink-secondary);
   --color-ink-muted: var(--ink-muted);
   --color-ink-graphite: var(--ink-graphite);
-  --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-display: var(--font-silkscreen), var(--font-ibm-plex-mono), monospace;
+  --font-serif: Georgia, serif;
   --font-sans: var(--font-ibm-plex-sans), system-ui, sans-serif;
   --font-mono: var(--font-ibm-plex-mono), ui-monospace, monospace;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
+html,
+body {
+  overflow-x: clip;
+  background-color: var(--paper);
+  color: var(--ink);
 }
 
 body {
-  background-color: var(--paper);
-  color: var(--ink);
   font-family: var(--font-sans);
 }
 
 .paper-sheet {
   background-color: var(--paper);
-  background-image: radial-gradient(rgba(20, 20, 19, 0.085) 0.9px, transparent 0.9px);
+  background-image: radial-gradient(rgba(20, 20, 19, 0.055) 0.85px, transparent 0.85px);
   background-size: 24px 24px;
 }
 
-.reveal-block {
-  opacity: 0;
-  transform: translateY(14px);
-  transition:
-    opacity 560ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity, transform;
+.pixel-canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
-.reveal-block[data-visible="true"] {
+.js [data-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 24px, 0);
+  transition:
+    opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: calc(var(--i, 0) * 70ms);
+}
+
+.js [data-reveal].is-in {
   opacity: 1;
-  transform: translateY(0);
+  transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal-block {
+  .js [data-reveal] {
     opacity: 1;
     transform: none;
     transition: none;
-    will-change: auto;
   }
 }
