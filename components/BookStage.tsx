@@ -625,9 +625,9 @@ export default function BookStage({
         <div className="lg:col-span-7">
           <NulisLogoAnimation
             className="flex flex-col items-start"
-            svgClassName="-ml-[28px] h-auto w-[108px] select-none sm:-ml-[36px] sm:w-[140px] lg:-ml-[46px] lg:w-[176px]"
+            svgClassName="-ml-[48px] -mt-6 h-auto w-[220px] select-none sm:-ml-[64px] sm:-mt-8 sm:w-[270px] lg:-ml-[86px] lg:-mt-10 lg:w-[340px]"
           />
-          <h1 className="mt-1 font-display text-[3.25rem] font-normal leading-[0.96] tracking-[-0.025em] text-ink lg:text-[clamp(3.25rem,7.2vw,6.75rem)]">
+          <h1 className="mt-1 font-display text-[2.25rem] font-normal leading-[0.98] tracking-[-0.02em] text-ink sm:text-[2.75rem] lg:text-[clamp(2.5rem,4.5vw,4.25rem)]">
             {SITE_CONFIG.slogan}
           </h1>
         </div>
