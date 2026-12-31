@@ -3,33 +3,38 @@
 
 :root {
   color-scheme: light;
-  --paper: #FAF9F6;
-  --paper-pure: #FFFFFF;
-  --paper-subtle: #F2F0EB;
-  --paper-inset: #E5E2DA;
-  --rule: #E5E2DA;
-  --rule-strong: #C9C5BC;
-  --ink: #141413;
-  --ink-hover: #2E2D2A;
-  --ink-secondary: #45433E;
-  --ink-muted: #5E5B55;
-  --ink-graphite: #76736B;
+  --paper: #F7F6F2;
+  --paper-lift: #EFECE5;
+  --paper-hover: #E5E1D7;
+  --ink: #111110;
+  --ink-hover: #262523;
+  --ink-secondary: #3E3D39;
+  --ink-muted: #5C5A54;
+  --ink-subtle: #78756E;
+  --rule-hairline: rgba(17, 17, 16, 0.14);
+  --paper-on-ink: #F7F6F2;
+  --paper-on-ink-secondary: #C8C5BC;
+  --paper-on-ink-muted: #98958C;
+  --ink-surface-hover: #1E1E1C;
+  --rule-on-ink: rgba(247, 246, 242, 0.14);
 }
 
 @theme inline {
   --color-paper: var(--paper);
-  --color-paper-pure: var(--paper-pure);
-  --color-paper-subtle: var(--paper-subtle);
-  --color-paper-inset: var(--paper-inset);
-  --color-rule: var(--rule);
-  --color-rule-strong: var(--rule-strong);
+  --color-paper-lift: var(--paper-lift);
+  --color-paper-hover: var(--paper-hover);
   --color-ink: var(--ink);
   --color-ink-hover: var(--ink-hover);
   --color-ink-secondary: var(--ink-secondary);
   --color-ink-muted: var(--ink-muted);
-  --color-ink-graphite: var(--ink-graphite);
-  --font-display: var(--font-silkscreen), var(--font-ibm-plex-mono), monospace;
-  --font-serif: Georgia, serif;
+  --color-ink-subtle: var(--ink-subtle);
+  --color-rule-hairline: var(--rule-hairline);
+  --color-paper-on-ink: var(--paper-on-ink);
+  --color-paper-on-ink-secondary: var(--paper-on-ink-secondary);
+  --color-paper-on-ink-muted: var(--paper-on-ink-muted);
+  --color-ink-surface-hover: var(--ink-surface-hover);
+  --color-rule-on-ink: var(--rule-on-ink);
+  --font-display: var(--font-instrument-serif), Georgia, serif;
   --font-sans: var(--font-ibm-plex-sans), system-ui, sans-serif;
   --font-mono: var(--font-ibm-plex-mono), ui-monospace, monospace;
 }
@@ -43,12 +48,6 @@ body {
 
 body {
   font-family: var(--font-sans);
-}
-
-.paper-sheet {
-  background-color: var(--paper);
-  background-image: radial-gradient(rgba(20, 20, 19, 0.055) 0.85px, transparent 0.85px);
-  background-size: 24px 24px;
 }
 
 .pixel-canvas {

@@ -1,8 +1,24 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type MouseEvent,
+  type Ref,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import NulisLogoAnimation from "@/components/NulisLogoAnimation";
 import type { Locale, SiteContent } from "@/lib/content";
-import { drive, lerp, range, scrollToTarget, smootherstep, smoothstep } from "@/lib/scroll-engine";
+import {
+  drive,
+  lerp,
+  range,
+  scrollToTarget,
+  smootherstep,
+} from "@/lib/scroll-engine";
+import { SITE_CONFIG } from "@/lib/site";
 import {
   applyOutlines,
   blitStageToCanvas,
@@ -25,35 +41,33 @@ import {
   type VoxelVolume,
 } from "@/lib/sprite-stack/runtime";
 
-// Choreography progress windows (0.00–1.00 across the pinned 500svh stage).
-// 0.00–0.16  Cover opens (front_cover: 0° → -175°, turning_leaf: 0°)
-// 0.16–0.37  Page 01/04 (groups[0]); leaf turns 0° → -173° in 0.25–0.37
-// 0.37–0.58  Page 02/04 (groups[1]); leaf resets to 0°, turns 0° → -173° in 0.46–0.58
-// 0.58–0.79  Page 03/04 (groups[2]); leaf resets to 0°, turns 0° → -173° in 0.67–0.79
-// 0.79–1.00  Page 04/04 (groups[3]); book rests open ready for hand-off
+// Non-overlapping scroll choreography across the unified 580svh stage (p: 0.00 -> 1.00).
+// 0.00-0.14: Hero fades/rises (0.00->0.09); book lifts & opens cover 0 -> -175 deg (0.02->0.14).
+// 0.14-0.35: Chapter 01 (book left on desktop); leaf 1->2 turns 0 -> -173 deg (0.25->0.35).
+// 0.35-0.56: Chapter 02 (book swings left->right 0.31->0.40); leaf 2->3 turns (0.46->0.56).
+// 0.56-0.77: Chapter 03 (book swings right->left 0.52->0.61); leaf 3->4 turns (0.67->0.77).
+// 0.77-1.00: Chapter 04 (book swings left->right 0.73->0.82) + release (0.93->1.00).
 export const BOOK_BEATS = {
-  cover: [0.0, 0.16] as const,
+  cover: [0.02, 0.14] as const,
   pages: [
-    [0.16, 0.37] as const,
-    [0.37, 0.58] as const,
-    [0.58, 0.79] as const,
-    [0.79, 1.0] as const,
+    [0.14, 0.35] as const,
+    [0.35, 0.56] as const,
+    [0.56, 0.77] as const,
+    [0.77, 1.0] as const,
   ],
   leafTurns: [
-    [0.25, 0.37] as const,
-    [0.46, 0.58] as const,
-    [0.67, 0.79] as const,
+    [0.25, 0.35] as const,
+    [0.46, 0.56] as const,
+    [0.67, 0.77] as const,
   ],
 };
 
-// [enterStart, enterEnd, exitStart, exitEnd] synchronized with cover open and leaf turns.
-// Non-overlapping windows: previous panel clears as the leaf passes ~90° upright, then next glides in.
+// [enterStart, enterEnd, exitStart, exitEnd] for Chapters 01..04.
 const PANEL_WINDOWS: ReadonlyArray<readonly [number, number, number, number]> = [
-  [-1, -1, 0.05, 0.12], // cover intro fades out as cover lifts
-  [0.13, 0.2, 0.26, 0.31], // 01 clears in first half of leaf turn 01 → 02
-  [0.33, 0.4, 0.47, 0.52], // 02 clears in first half of leaf turn 02 → 03
-  [0.54, 0.61, 0.68, 0.73], // 03 clears in first half of leaf turn 03 → 04
-  [0.75, 0.82, 2, 2], // 04 holds open through end of stage
+  [0.14, 0.19, 0.28, 0.33],
+  [0.36, 0.41, 0.49, 0.54],
+  [0.57, 0.62, 0.7, 0.75],
+  [0.78, 0.83, 2, 2],
 ];
 
 export type BookBeat = "cover" | 0 | 1 | 2 | 3;
@@ -71,7 +85,9 @@ export interface BookPose {
 
 export function sampleBookPose(p: number): BookPose {
   const cp = Math.min(1, Math.max(0, p));
-  const openT = smootherstep(range(cp, BOOK_BEATS.cover[0], BOOK_BEATS.cover[1]));
+  const openT = smootherstep(
+    range(cp, BOOK_BEATS.cover[0], BOOK_BEATS.cover[1]),
+  );
   const openProgress = range(cp, BOOK_BEATS.cover[1], 1.0);
   const frontCoverDeg = -175 * openT;
 
@@ -86,17 +102,23 @@ export function sampleBookPose(p: number): BookPose {
   } else if (cp >= BOOK_BEATS.pages[2][0]) {
     beat = 2;
     turnIndex = 2;
-    leafT = smootherstep(range(cp, BOOK_BEATS.leafTurns[2][0], BOOK_BEATS.leafTurns[2][1]));
+    leafT = smootherstep(
+      range(cp, BOOK_BEATS.leafTurns[2][0], BOOK_BEATS.leafTurns[2][1]),
+    );
     turningLeafDeg = -173 * leafT;
   } else if (cp >= BOOK_BEATS.pages[1][0]) {
     beat = 1;
     turnIndex = 1;
-    leafT = smootherstep(range(cp, BOOK_BEATS.leafTurns[1][0], BOOK_BEATS.leafTurns[1][1]));
+    leafT = smootherstep(
+      range(cp, BOOK_BEATS.leafTurns[1][0], BOOK_BEATS.leafTurns[1][1]),
+    );
     turningLeafDeg = -173 * leafT;
   } else if (cp >= BOOK_BEATS.pages[0][0]) {
     beat = 0;
     turnIndex = 0;
-    leafT = smootherstep(range(cp, BOOK_BEATS.leafTurns[0][0], BOOK_BEATS.leafTurns[0][1]));
+    leafT = smootherstep(
+      range(cp, BOOK_BEATS.leafTurns[0][0], BOOK_BEATS.leafTurns[0][1]),
+    );
     turningLeafDeg = -173 * leafT;
   }
 
@@ -112,14 +134,16 @@ export function sampleBookPose(p: number): BookPose {
   };
 }
 
-function samplePanelTransform(p: number, idx: number): { opacity: number; y: number; scale: number } {
+function samplePanelTransform(
+  p: number,
+  idx: number,
+): { opacity: number; y: number } {
   const [enA, enB, exA, exB] = PANEL_WINDOWS[idx];
-  const enterT = enA < 0 ? 1 : smoothstep(range(p, enA, enB));
-  const exitT = exA > 1 ? 0 : smoothstep(range(p, exA, exB));
+  const enterT = smootherstep(range(p, enA, enB));
+  const exitT = exA > 1 ? 0 : smootherstep(range(p, exA, exB));
   const opacity = enterT * (1 - exitT);
-  const y = (1 - enterT) * 44 - exitT * 36;
-  const scale = lerp(0.95, 1, enterT) * lerp(1, 0.97, exitT);
-  return { opacity, y, scale };
+  const y = (1 - enterT) * 28 - exitT * 24;
+  return { opacity, y };
 }
 
 const STAGE_W = 84;
@@ -127,12 +151,13 @@ const STAGE_H = 68;
 const BASE_SQUASH = 0.66;
 const LIFT = 1.0;
 
-const SHADOW_NEAR = packRgba(222, 219, 210); // deeper monochrome dither shadow
-const SHADOW_FAR = packRgba(238, 236, 230);
-const OUTLINE_COL = packRgba(20, 20, 19); // --ink (#141413)
-const CREASE_COL = packRgba(69, 67, 62); // --ink-secondary (#45433E)
-const SPARK_DARK = packRgba(20, 20, 19);
-const SPARK_MID = packRgba(118, 115, 107);
+// Monochrome voxel palette calibrated to #F7F6F2 paper & #111110 ink.
+const SHADOW_NEAR = packRgba(216, 213, 205);
+const SHADOW_FAR = packRgba(236, 234, 227);
+const OUTLINE_COL = packRgba(17, 17, 16);
+const CREASE_COL = packRgba(62, 61, 57);
+const SPARK_DARK = packRgba(17, 17, 16);
+const SPARK_MID = packRgba(118, 115, 108);
 
 const SEGMENT_ANCHORS: ReadonlyArray<{
   beat: BookBeat;
@@ -140,11 +165,11 @@ const SEGMENT_ANCHORS: ReadonlyArray<{
   labelId: string;
   labelEn: string;
 }> = [
-  { beat: "cover", p: 0.0, labelId: "Sampul buku", labelEn: "Book cover" },
-  { beat: 0, p: 0.22, labelId: "Halaman 01", labelEn: "Page 01" },
-  { beat: 1, p: 0.43, labelId: "Halaman 02", labelEn: "Page 02" },
-  { beat: 2, p: 0.64, labelId: "Halaman 03", labelEn: "Page 03" },
-  { beat: 3, p: 0.88, labelId: "Halaman 04", labelEn: "Page 04" },
+  { beat: "cover", p: 0.0, labelId: "Sampul", labelEn: "Cover" },
+  { beat: 0, p: 0.21, labelId: "01", labelEn: "01" },
+  { beat: 1, p: 0.43, labelId: "02", labelEn: "02" },
+  { beat: 2, p: 0.64, labelId: "03", labelEn: "03" },
+  { beat: 3, p: 0.86, labelId: "04", labelEn: "04" },
 ];
 
 const FOCUS_OUTLINE =
@@ -220,15 +245,21 @@ function drawFlipSparks(
     const t = (i / count) * Math.PI * 2 + seed * 1.37;
     const spread = 14 + phase * 18 + (i % 3) * 4;
     const px = Math.round(originX + Math.cos(t) * spread * 1.15);
-    const py = Math.round(originY - 12 - Math.abs(Math.sin(t)) * spread * 0.65 - phase * 5);
+    const py = Math.round(
+      originY - 12 - Math.abs(Math.sin(t)) * spread * 0.65 - phase * 5,
+    );
     if (px < 1 || px >= stage.aw - 1 || py < 1 || py >= stage.ah - 1) continue;
     const idx = py * stage.aw + px;
-    if (stage.idBuf[idx] !== 0) continue; // never paint over the book itself
+    if (stage.idBuf[idx] !== 0) continue;
     const col = i % 2 === 0 ? SPARK_DARK : SPARK_MID;
     stage.buf32[idx] = col;
     let x1 = px;
-    // Small 2px speed-tick on peak momentum
-    if (intensity > 0.55 && i % 3 === 0 && px + 1 < stage.aw && stage.idBuf[idx + 1] === 0) {
+    if (
+      intensity > 0.55 &&
+      i % 3 === 0 &&
+      px + 1 < stage.aw &&
+      stage.idBuf[idx + 1] === 0
+    ) {
       stage.buf32[idx + 1] = SPARK_MID;
       x1 = px + 1;
     }
@@ -248,22 +279,17 @@ function renderBookPose(
   };
   const resolved = composeHierarchy(rig.parts, state, rig.center);
 
-  // Exaggerated, cinematic camera choreography:
-  // Closed book starts at a steep dramatic angle (-42°), sweeps wide open (-10°),
-  // and whips/tilts dynamically with every page turn.
   const openArc = Math.sin(pose.openT * Math.PI);
   const swingWave = Math.sin(pose.openProgress * Math.PI * 3) * 0.14;
   const viewYaw =
-    lerp(-0.74, -0.18, pose.openT) +
-    swingWave +
-    0.26 * pose.leafArc;
+    lerp(-0.74, -0.18, pose.openT) + swingWave + 0.26 * pose.leafArc;
   const squash =
     lerp(0.52, 0.72, pose.openT) - 0.1 * pose.leafArc - 0.05 * openArc;
   const Rcam = rotAxis("z", viewYaw);
 
-  // Keep art-pixel origin anchored steady during flips to avoid multi-pixel stair-stepping;
-  // continuous hover lift and horizontal sway happen in screen pixels on canvasMotionRef.
-  const originX = Math.round(STAGE_W * 0.5 - (1 - pose.openT) * 12);
+  // Constant art-pixel origin eliminates stair-stepping; all translation/scale/tilt
+  // runs in continuous screen pixels on canvasMotionRef.
+  const originX = Math.round(STAGE_W * 0.5);
   const bookOriginY = 46;
   const shadowOriginY = 47;
 
@@ -302,12 +328,18 @@ function renderBookPose(
     creaseDepth: 3.5,
   });
 
-  // Deterministic monochrome pixel dust/sparks bursting during cover slam & page flips.
   if (openArc > 0.18) {
     drawFlipSparks(stage, originX, bookOriginY, openArc, pose.openT, 0.4);
   }
   if (pose.leafArc > 0.15) {
-    drawFlipSparks(stage, originX, bookOriginY, pose.leafArc, pose.leafT, pose.turnIndex + 1.7);
+    drawFlipSparks(
+      stage,
+      originX,
+      bookOriginY,
+      pose.leafArc,
+      pose.leafT,
+      pose.turnIndex + 1.7,
+    );
   }
 }
 
@@ -315,29 +347,57 @@ function formatReadout(beat: BookBeat): string {
   return beat === "cover" ? "00 / 04" : `0${beat + 1} / 04`;
 }
 
+export interface BookStageHandle {
+  jumpToProgress: (targetP: number) => void;
+}
+
 export interface BookStageProps {
+  ref?: Ref<BookStageHandle>;
+  hero: SiteContent["hero"];
   features: SiteContent["features"];
   locale: Locale;
+  onInstallClick: (e: MouseEvent<HTMLAnchorElement>) => void;
 }
 
 export default function BookStage({
+  ref,
+  hero,
   features,
   locale,
+  onInstallClick,
 }: BookStageProps) {
   const reducedMotion = usePrefersReducedMotion();
   const stageRef = useRef<HTMLElement | null>(null);
+  const heroRef = useRef<HTMLDivElement | null>(null);
   const canvasWrapRef = useRef<HTMLDivElement | null>(null);
   const canvasMotionRef = useRef<HTMLDivElement | null>(null);
-  const watermarkRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const panelRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const panelRefs = useRef<Array<HTMLElement | null>>([]);
   const activeBeatRef = useRef<BookBeat>("cover");
   const lastProgressRef = useRef<number>(0);
 
   const [activeBeat, setActiveBeat] = useState<BookBeat>("cover");
-  const [assetStatus, setAssetStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [assetStatus, setAssetStatus] = useState<"loading" | "ready" | "error">(
+    "loading",
+  );
 
   const assetsRef = useRef<BookAssets | null>(null);
+
+  const jumpToProgress = (targetP: number) => {
+    if (reducedMotion) {
+      scrollToTarget(targetP <= 0.01 ? "#hero" : "#features");
+      return;
+    }
+    const el = stageRef.current;
+    if (!el) return;
+    const top = window.scrollY + el.getBoundingClientRect().top;
+    const scrollable = Math.max(1, el.offsetHeight - window.innerHeight);
+    scrollToTarget(top + targetP * scrollable);
+  };
+
+  useImperativeHandle(ref, () => ({
+    jumpToProgress,
+  }));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -352,36 +412,84 @@ export default function BookStage({
     const offCtx = offscreen.getContext("2d");
     const imageData = offCtx ? offCtx.createImageData(STAGE_W, STAGE_H) : null;
 
-    const applyPanelStyles = (p: number) => {
+    const applyStageMotion = (p: number) => {
+      // Hero fades and rises in 0.00 -> 0.09.
+      const heroEl = heroRef.current;
+      if (heroEl) {
+        const heroExit = smootherstep(range(p, 0.0, 0.09));
+        const heroOpacity = 1 - heroExit;
+        const heroY = -32 * heroExit;
+        heroEl.style.opacity = heroOpacity.toFixed(4);
+        heroEl.style.transform = `translate3d(0, ${heroY.toFixed(2)}px, 0)`;
+        heroEl.style.visibility = heroOpacity > 0.01 ? "visible" : "hidden";
+        heroEl.style.pointerEvents = heroOpacity > 0.5 ? "auto" : "none";
+      }
+
+      // Chapter panels 01..04 (strictly non-overlapping windows).
       for (let i = 0; i < PANEL_WINDOWS.length; i++) {
         const el = panelRefs.current[i];
         if (!el) continue;
-        const { opacity, y, scale } = samplePanelTransform(p, i);
-        const visible = opacity > 0.01;
+        const { opacity, y } = samplePanelTransform(p, i);
         el.style.opacity = opacity.toFixed(4);
-        el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
-        el.style.visibility = visible ? "visible" : "hidden";
+        el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
+        el.style.visibility = opacity > 0.01 ? "visible" : "hidden";
         el.style.pointerEvents = opacity > 0.5 ? "auto" : "none";
       }
 
-      // Exaggerated stage zoom, float & tilt in continuous screen pixels (zero art-px stair-stepping).
-      const pose = sampleBookPose(p);
-      const openArc = Math.sin(pose.openT * Math.PI);
+      // Book motion in continuous screen pixels (zero art-pixel stair-stepping).
       const bookMotion = canvasMotionRef.current;
-      if (bookMotion) {
-        const zoom = lerp(0.92, 1.16, pose.openT) + 0.09 * pose.leafArc + 0.05 * openArc;
-        const floatX = Math.sin(pose.openProgress * Math.PI * 2) * 10;
-        const floatY = -18 * pose.leafArc - 8 * openArc;
-        const tiltDeg = lerp(-4, 0, pose.openT) + 3.0 * pose.leafArc * (pose.turnIndex % 2 === 0 ? 1 : -1);
-        bookMotion.style.transform = `translate3d(${floatX.toFixed(2)}px, ${floatY.toFixed(2)}px, 0) scale(${zoom.toFixed(4)}) rotate(${tiltDeg.toFixed(2)}deg)`;
+      if (!bookMotion) return;
+
+      const pose = sampleBookPose(p);
+      const openT = pose.openT;
+      const openArc = Math.sin(openT * Math.PI);
+      const releaseT = smootherstep(range(p, 0.93, 1.0));
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const isDesktop = vw >= 1024;
+      const canvasW = canvasRef.current?.clientWidth ?? 0;
+      const closedCenterPx = -(1 - openT) * (canvasW * (12 / STAGE_W));
+
+      let xPx = closedCenterPx;
+      let yPx = 0;
+      let scale = 1;
+
+      if (isDesktop) {
+        const shiftXvw =
+          lerp(0, -18, openT) +
+          36 * smootherstep(range(p, 0.31, 0.4)) -
+          36 * smootherstep(range(p, 0.52, 0.61)) +
+          36 * smootherstep(range(p, 0.73, 0.82));
+        xPx = (shiftXvw / 100) * vw + closedCenterPx;
+        yPx =
+          lerp(0.17 * vh, 0, openT) -
+          14 * pose.leafArc -
+          6 * openArc -
+          20 * releaseT;
+        scale =
+          lerp(1.18, 1.08, openT) +
+          0.05 * pose.leafArc +
+          0.03 * openArc -
+          0.12 * releaseT;
+      } else {
+        xPx = closedCenterPx;
+        yPx =
+          lerp(0.21 * vh, -0.25 * vh, openT) -
+          10 * pose.leafArc -
+          4 * openArc -
+          16 * releaseT;
+        scale =
+          lerp(0.95, 0.82, openT) +
+          0.04 * pose.leafArc +
+          0.02 * openArc -
+          0.08 * releaseT;
       }
 
-      const wm = watermarkRef.current;
-      if (wm) {
-        const shiftX = lerp(42, -48, p);
-        const shiftY = lerp(24, -24, p);
-        wm.style.transform = `translate3d(${shiftX.toFixed(1)}px, ${shiftY.toFixed(1)}px, 0)`;
-      }
+      const tiltDeg =
+        lerp(-3.5, 0, openT) +
+        2.4 * pose.leafArc * (pose.turnIndex % 2 === 0 ? 1 : -1);
+
+      bookMotion.style.transform = `translate3d(${xPx.toFixed(2)}px, ${yPx.toFixed(2)}px, 0) scale(${scale.toFixed(4)}) rotate(${tiltDeg.toFixed(2)}deg)`;
     };
 
     const drawAt = (p: number) => {
@@ -403,8 +511,15 @@ export default function BookStage({
       );
     };
 
+    const onWindowResize = () => {
+      if (!reducedMotion) {
+        applyStageMotion(lastProgressRef.current);
+      }
+      drawAt(reducedMotion ? 0.88 : lastProgressRef.current);
+    };
+
     if (!reducedMotion && stageRef.current) {
-      applyPanelStyles(lastProgressRef.current);
+      applyStageMotion(lastProgressRef.current);
       stopDrive = drive(stageRef.current, (p) => {
         lastProgressRef.current = p;
         const pose = sampleBookPose(p);
@@ -412,14 +527,18 @@ export default function BookStage({
           activeBeatRef.current = pose.beat;
           setActiveBeat(pose.beat);
         }
-        applyPanelStyles(p);
+        applyStageMotion(p);
         drawAt(p);
       });
     }
 
+    window.addEventListener("resize", onWindowResize);
+
     (async () => {
       try {
-        const res = await fetch("/book/rig.json", { signal: controller.signal });
+        const res = await fetch("/book/rig.json", {
+          signal: controller.signal,
+        });
         if (!res.ok) throw new Error(`rig.json HTTP ${res.status}`);
         const rig = (await res.json()) as RigMeta;
         if (!rig.atlas) throw new Error("rig.json missing atlas metadata");
@@ -436,7 +555,11 @@ export default function BookStage({
         for (const part of rig.parts) {
           volumes.set(
             part.name,
-            decodeAtlasPart({ slices: slicesImg, normals: normalsImg }, rig, part),
+            decodeAtlasPart(
+              { slices: slicesImg, normals: normalsImg },
+              rig,
+              part,
+            ),
           );
         }
 
@@ -452,16 +575,23 @@ export default function BookStage({
           drawAt(0.88);
         } else {
           drawAt(lastProgressRef.current);
+          applyStageMotion(lastProgressRef.current);
         }
 
         if (canvasWrapRef.current && typeof ResizeObserver !== "undefined") {
           resizeObserver = new ResizeObserver(() => {
             drawAt(reducedMotion ? 0.88 : lastProgressRef.current);
+            if (!reducedMotion) {
+              applyStageMotion(lastProgressRef.current);
+            }
           });
           resizeObserver.observe(canvasWrapRef.current);
         }
       } catch (err) {
-        if (cancelled || (err instanceof DOMException && err.name === "AbortError")) {
+        if (
+          cancelled ||
+          (err instanceof DOMException && err.name === "AbortError")
+        ) {
           return;
         }
         setAssetStatus("error");
@@ -473,15 +603,13 @@ export default function BookStage({
       controller.abort();
       stopDrive?.();
       resizeObserver?.disconnect();
+      window.removeEventListener("resize", onWindowResize);
     };
   }, [reducedMotion]);
 
-  const jumpToBeat = (targetP: number) => {
-    const el = stageRef.current;
-    if (!el) return;
-    const top = window.scrollY + el.getBoundingClientRect().top;
-    const scrollable = Math.max(1, el.offsetHeight - window.innerHeight);
-    scrollToTarget(top + targetP * scrollable);
+  const handleExploreFeaturesClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    jumpToProgress(0.2);
   };
 
   const bookAria =
@@ -489,10 +617,55 @@ export default function BookStage({
       ? "Ilustrasi buku catatan 3D pixel Nulis yang terbuka mengikuti guliran halaman"
       : "3D pixel Nulis notebook illustration opening as you scroll";
 
+  const heroMetaLine = `v${SITE_CONFIG.version} · ${SITE_CONFIG.minAndroid} · ${hero.metaOffline}`;
+
+  const heroContent = (
+    <div className="mx-auto w-full max-w-[1360px] px-5 pt-4 sm:px-8 lg:px-12 lg:pt-8">
+      <div className="grid grid-cols-1 lg:grid-cols-12 lg:items-end lg:gap-8">
+        <div className="lg:col-span-7">
+          <NulisLogoAnimation
+            className="flex flex-col items-start"
+            svgClassName="-ml-[28px] h-auto w-[108px] select-none sm:-ml-[36px] sm:w-[140px] lg:-ml-[46px] lg:w-[176px]"
+          />
+          <h1 className="mt-1 font-display text-[3.25rem] font-normal leading-[0.96] tracking-[-0.025em] text-ink lg:text-[clamp(3.25rem,7.2vw,6.75rem)]">
+            {SITE_CONFIG.slogan}
+          </h1>
+        </div>
+
+        <div className="mt-3 flex flex-col items-start lg:col-span-5 lg:mt-0 lg:pb-1.5">
+          <p className="max-w-[40ch] text-[15px] leading-[1.6] text-ink-secondary lg:text-[clamp(1rem,1.25vw,1.1875rem)]">
+            {hero.subtitle}
+          </p>
+
+          <p className="order-2 mt-3 font-mono text-[12px] text-ink-muted tabular-nums lg:order-1 lg:text-[13px]">
+            {heroMetaLine}
+          </p>
+
+          <div className="order-1 mt-5 flex flex-wrap items-center gap-3 lg:order-2 lg:mt-6">
+            <a
+              href="#install"
+              onClick={onInstallClick}
+              className={`inline-flex min-h-[44px] items-center justify-center rounded-[4px] bg-ink px-5 font-sans text-[14px] font-medium text-paper transition-colors hover:bg-ink-hover active:scale-[0.99] lg:min-h-[46px] lg:px-6 ${FOCUS_OUTLINE}`}
+            >
+              {hero.ctaPrimary}
+            </a>
+            <a
+              href="#features"
+              onClick={handleExploreFeaturesClick}
+              className={`inline-flex min-h-[44px] items-center justify-center rounded-[4px] border border-ink/20 bg-transparent px-5 font-sans text-[14px] font-medium text-ink transition-colors hover:bg-paper-lift active:scale-[0.99] lg:min-h-[46px] lg:px-6 ${FOCUS_OUTLINE}`}
+            >
+              {hero.ctaSecondary}
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
   const canvasElement = (
     <div
       ref={canvasWrapRef}
-      className="relative flex h-full min-h-0 min-w-0 flex-1 items-center justify-center"
+      className="relative flex h-[min(40svh,290px)] w-[min(92vw,360px)] items-center justify-center lg:h-[min(64svh,550px)] lg:w-[min(58vw,680px)]"
     >
       <div
         ref={canvasMotionRef}
@@ -512,8 +685,8 @@ export default function BookStage({
           aria-live="polite"
           className="absolute inset-0 flex items-center justify-center"
         >
-          <span className="font-mono text-[12px] text-ink-graphite">
-            {locale === "id" ? "Memuat buku…" : "Loading book…"}
+          <span className="font-mono text-[12px] text-ink-subtle">
+            {locale === "id" ? "Memuat buku..." : "Loading book..."}
           </span>
         </div>
       )}
@@ -535,35 +708,42 @@ export default function BookStage({
   if (reducedMotion) {
     return (
       <section
-        id="features"
+        id="hero"
         ref={stageRef}
-        className="scroll-mt-16 py-20 md:py-28"
+        className="pt-18 pb-16 md:pt-24 md:pb-24"
       >
-        <div className="mx-auto w-full max-w-[1160px] px-5 sm:px-8 lg:px-12">
-          <h2 className="font-display text-[1.5rem] font-normal leading-[1.2] text-ink sm:text-[2rem]">
+        {heroContent}
+
+        <div className="mx-auto mt-10 flex w-full max-w-[1360px] justify-center px-5 sm:px-8 lg:mt-14 lg:px-12">
+          {canvasElement}
+        </div>
+
+        <div
+          id="features"
+          className="mx-auto mt-16 w-full max-w-[1280px] scroll-mt-20 px-5 sm:px-8 lg:mt-20 lg:px-12"
+        >
+          <h2 className="font-display text-[clamp(2.25rem,4.2vw,3.75rem)] font-normal leading-[1.04] tracking-[-0.02em] text-ink">
             {features.heading}
           </h2>
-          <p className="mt-3 max-w-[620px] text-[15px] leading-[1.65] text-ink-secondary sm:text-[16px]">
+          <p className="mt-4 max-w-[54ch] text-[15px] leading-[1.68] text-ink-secondary sm:text-[16px]">
             {features.intro}
           </p>
-
-          <div className="mt-12 flex h-[240px] w-full items-center justify-center sm:h-[340px]">
-            {canvasElement}
-          </div>
 
           <div className="mt-12 grid grid-cols-1 gap-x-12 gap-y-10 md:grid-cols-2">
             {features.groups.map((group) => (
               <article key={group.code}>
-                <h3 className="font-display text-[1.0625rem] font-normal leading-[1.25] text-ink">
+                <h3 className="font-display text-[1.75rem] font-normal leading-[1.1] tracking-[-0.015em] text-ink">
                   {group.title}
                 </h3>
-                <ul className="mt-4 space-y-2.5 text-[14px] leading-[1.6] text-ink-secondary sm:text-[15px]">
+                <ul className="mt-4 space-y-2.5 text-[14.5px] leading-[1.65] text-ink-secondary">
                   {group.items.map((item) => (
                     <li key={item} className="flex gap-2.5">
                       <span
                         aria-hidden="true"
-                        className="mt-[0.58em] h-1.5 w-1.5 shrink-0 bg-ink"
-                      />
+                        className="shrink-0 font-mono text-ink-muted"
+                      >
+                        -
+                      </span>
                       <span>{item}</span>
                     </li>
                   ))}
@@ -584,133 +764,119 @@ export default function BookStage({
       : features.groups[activeBeat].title;
 
   return (
-    <section
-      id="features"
-      ref={stageRef}
-      className="relative h-[500svh] scroll-mt-14 md:scroll-mt-16"
-    >
-      <div className="sticky top-0 flex h-[100svh] flex-col overflow-hidden bg-transparent pt-14 md:pt-16">
-        {/* Giant monochrome parallax chapter numeral behind the stage */}
-        <div
-          ref={watermarkRef}
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 flex select-none items-center justify-center overflow-hidden will-change-transform"
-        >
-          <span className="font-display text-[clamp(11rem,32vw,26rem)] leading-none tracking-[-0.06em] text-ink/[0.045]">
-            {activeBeat === "cover" ? "00" : `0${activeBeat + 1}`}
-          </span>
+    <section id="hero" ref={stageRef} className="relative h-[580svh]">
+      <div className="sticky top-0 flex h-[100svh] flex-col overflow-hidden pt-14 md:pt-16">
+        {/* Layer 1: Continuous 3D sprite-stacked book camera */}
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center pt-14 md:pt-16">
+          {canvasElement}
         </div>
 
-        <div className="relative z-10 mx-auto flex h-full w-full max-w-[1360px] min-h-0 flex-1 flex-col justify-between gap-2 px-5 py-3 sm:px-8 lg:gap-4 lg:px-12 lg:py-8">
-          {/* Full-bleed borderless stage: oversized 3D pixel book + dramatic crossfading copy */}
-          <div className="flex min-h-0 flex-1 flex-col justify-center gap-3 lg:grid lg:grid-cols-12 lg:items-center lg:gap-10">
-            <div className="flex h-[46svh] min-h-[250px] max-h-[400px] w-full shrink-0 items-stretch justify-center lg:col-span-7 lg:h-[76svh] lg:max-h-[720px] lg:min-h-[460px]">
-              {canvasElement}
-            </div>
+        {/* Layer 2: Frame 1 Hero copy (fades out cleanly in 0.00 -> 0.09) */}
+        <div
+          ref={heroRef}
+          aria-hidden={activeBeat !== "cover"}
+          style={{ opacity: 1, transform: "translate3d(0, 0px, 0)" }}
+          className="relative z-20 will-change-[transform,opacity]"
+        >
+          {heroContent}
+        </div>
 
-            <div className="grid min-h-0 flex-1 items-start lg:col-span-5 lg:flex-initial lg:items-center">
-              {/* Layer 0: Cover intro */}
-              <div
-                ref={(el) => {
-                  panelRefs.current[0] = el;
-                }}
-                aria-hidden={activeBeat !== "cover"}
-                style={{ opacity: 1, transform: "translate3d(0, 0px, 0)" }}
-                className="col-start-1 row-start-1 will-change-[transform,opacity]"
-              >
-                <h2 className="font-display text-[1.3rem] font-normal leading-[1.25] text-ink sm:text-[1.7rem] lg:text-[1.9rem]">
-                  {features.heading}
-                </h2>
-                <p className="mt-3.5 max-w-[44ch] text-[14px] leading-[1.65] text-ink-secondary sm:text-[15px] lg:text-[16px]">
-                  {features.intro}
-                </p>
-              </div>
-
-              {/* Layers 1..4: Feature pages 01–04 */}
-              {features.groups.map((group, idx) => {
-                const isCurrent = activeBeat === idx;
-                return (
-                  <div
-                    key={group.code}
-                    ref={(el) => {
-                      panelRefs.current[idx + 1] = el;
-                    }}
-                    aria-hidden={!isCurrent}
-                    style={{
-                      opacity: 0,
-                      transform: "translate3d(0, 44px, 0) scale(0.95)",
-                      visibility: "hidden",
-                      pointerEvents: "none",
-                    }}
-                    className="col-start-1 row-start-1 will-change-[transform,opacity]"
-                  >
-                    <h3 className="font-display text-[1.15rem] font-normal leading-[1.25] text-ink sm:text-[1.4rem] lg:text-[1.6rem]">
+        {/* Layer 3: Chapter 01-04 narrative overlays */}
+        <div className="pointer-events-none absolute inset-x-0 top-[46svh] z-20 px-5 sm:px-8 lg:inset-0 lg:top-16 lg:flex lg:items-center lg:px-12">
+          <div className="mx-auto grid w-full max-w-[1360px] grid-cols-1 lg:grid-cols-12">
+            {features.groups.map((group, idx) => {
+              const isCurrent = activeBeat === idx;
+              const desktopSlot =
+                idx % 2 === 0
+                  ? "lg:col-start-7 lg:col-span-6 lg:pl-10"
+                  : "lg:col-start-1 lg:col-span-6 lg:pr-10";
+              return (
+                <article
+                  key={group.code}
+                  ref={(el) => {
+                    panelRefs.current[idx] = el;
+                  }}
+                  aria-hidden={!isCurrent}
+                  style={{
+                    opacity: 0,
+                    transform: "translate3d(0, 28px, 0)",
+                    visibility: "hidden",
+                    pointerEvents: "none",
+                  }}
+                  className={`col-start-1 row-start-1 will-change-[transform,opacity] ${desktopSlot}`}
+                >
+                  <div className="max-w-[44ch]">
+                    <h2 className="font-display text-[clamp(1.75rem,3.4vw,2.75rem)] font-normal leading-[1.06] tracking-[-0.02em] text-ink">
                       {group.title}
-                    </h3>
-                    <ul className="mt-3.5 space-y-2 text-[13.5px] leading-[1.58] text-ink-secondary sm:mt-4 sm:space-y-2.5 sm:text-[15px] sm:leading-[1.62]">
+                    </h2>
+                    <ul className="mt-3.5 space-y-2 text-[13.5px] leading-[1.58] text-ink-secondary sm:mt-4 sm:space-y-2.5 sm:text-[15px] sm:leading-[1.64]">
                       {group.items.map((item) => (
                         <li key={item} className="flex gap-2.5">
                           <span
                             aria-hidden="true"
-                            className="mt-[0.58em] h-1.5 w-1.5 shrink-0 bg-ink"
-                          />
+                            className="shrink-0 font-mono text-ink-subtle"
+                          >
+                            -
+                          </span>
                           <span>{item}</span>
                         </li>
                       ))}
                     </ul>
                   </div>
-                );
-              })}
-            </div>
+                </article>
+              );
+            })}
           </div>
+        </div>
 
-          {/* Minimal borderless pixel square indicator */}
-          <div className="flex shrink-0 items-center justify-center pt-1">
-            <div
-              role="group"
-              aria-label={
-                locale === "id" ? "Progres bab fitur" : "Feature chapter progress"
-              }
-              className="flex items-center"
-            >
-              {SEGMENT_ANCHORS.map((seg) => {
-                const isActive = activeBeat === seg.beat;
-                const isPast =
-                  activeBeat !== "cover" &&
-                  (seg.beat === "cover" || seg.beat < activeBeat);
-                const accessibleLabel =
-                  seg.beat === "cover"
-                    ? locale === "id"
-                      ? seg.labelId
-                      : seg.labelEn
-                    : `${locale === "id" ? seg.labelId : seg.labelEn}: ${features.groups[seg.beat].title}`;
-                return (
-                  <button
-                    key={String(seg.beat)}
-                    type="button"
-                    onClick={() => jumpToBeat(seg.p)}
-                    aria-label={accessibleLabel}
-                    aria-current={isActive ? "step" : undefined}
-                    className={`flex min-h-[44px] min-w-[36px] cursor-pointer items-center justify-center rounded-[2px] transition-opacity ${FOCUS_OUTLINE}`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`block h-2.5 w-2.5 transition-colors ${
-                        isActive
-                          ? "bg-ink"
-                          : isPast
-                            ? "bg-ink-graphite/60"
-                            : "border border-ink-graphite bg-transparent"
-                      }`}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-            <span className="sr-only" aria-live="polite">
-              {`${formatReadout(activeBeat)} — ${activeGroupLabel}`}
-            </span>
+        {/* Layer 4: Thin progress line navigation at stage bottom */}
+        <div className="pointer-events-auto relative z-30 mt-auto flex shrink-0 items-center justify-center pb-2 md:pb-4">
+          <div
+            role="group"
+            aria-label={
+              locale === "id"
+                ? "Progres bab fitur"
+                : "Feature chapter progress"
+            }
+            className="flex items-center"
+          >
+            {SEGMENT_ANCHORS.map((seg) => {
+              const isActive = activeBeat === seg.beat;
+              const isPast =
+                activeBeat !== "cover" &&
+                (seg.beat === "cover" || seg.beat < activeBeat);
+              const accessibleLabel =
+                seg.beat === "cover"
+                  ? locale === "id"
+                    ? seg.labelId
+                    : seg.labelEn
+                  : `${locale === "id" ? "Bab" : "Chapter"} ${seg.labelId}: ${features.groups[seg.beat].title}`;
+              return (
+                <button
+                  key={String(seg.beat)}
+                  type="button"
+                  onClick={() => jumpToProgress(seg.p)}
+                  aria-label={accessibleLabel}
+                  aria-current={isActive ? "step" : undefined}
+                  className={`flex min-h-[44px] min-w-[40px] cursor-pointer items-center justify-center rounded-[2px] ${FOCUS_OUTLINE}`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`block transition-all duration-200 ${
+                      isActive
+                        ? "h-[2px] w-7 bg-ink"
+                        : isPast
+                          ? "h-[2px] w-3.5 bg-ink/40"
+                          : "h-[1px] w-3.5 bg-ink/20"
+                    }`}
+                  />
+                </button>
+              );
+            })}
           </div>
+          <span className="sr-only" aria-live="polite">
+            {`${formatReadout(activeBeat)}: ${activeGroupLabel}`}
+          </span>
         </div>
       </div>
     </section>

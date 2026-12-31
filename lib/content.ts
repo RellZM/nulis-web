@@ -216,7 +216,7 @@ export const CONTENT: Record<Locale, SiteContent> = {
       transparentNotes: {
         title: "Catatan transparan",
         items: [
-          "File cadangan .zip tidak dienkripsi — simpan di lokasi tepercaya.",
+          "File cadangan .zip tidak dienkripsi - simpan di lokasi tepercaya.",
           "android:allowBackup memakai setelan bawaan Android (true), belum dinonaktifkan eksplisit di manifest.",
           "Batas cadangan dan pemulihan: total 4 GiB, 1 GiB per PDF atau cover, 32 MiB per foto, 64 MiB goresan per halaman, dan maksimal 100.000 halaman.",
         ],
@@ -377,7 +377,7 @@ export const CONTENT: Record<Locale, SiteContent> = {
       transparentNotes: {
         title: "Transparent notes",
         items: [
-          "Backup .zip files are not encrypted — store them in a trusted location.",
+          "Backup .zip files are not encrypted - store them in a trusted location.",
           "android:allowBackup uses Android's default behavior (true) and has not yet been explicitly disabled in the manifest.",
           "Backup and restore limits: 4 GiB total, 1 GiB per PDF or cover, 32 MiB per photo, 64 MiB strokes per page, and up to 100,000 pages.",
         ],

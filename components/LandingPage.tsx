@@ -1,10 +1,19 @@
 "use client";
 
-import { type CSSProperties, type MouseEvent, useEffect, useRef, useState } from "react";
-import BookStage from "@/components/BookStage";
-import NulisLogoAnimation from "@/components/NulisLogoAnimation";
+import {
+  type CSSProperties,
+  type MouseEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import BookStage, { type BookStageHandle } from "@/components/BookStage";
 import { CONTENT, type Locale } from "@/lib/content";
-import { scrollToTarget, startScroll, watchReveals } from "@/lib/scroll-engine";
+import {
+  scrollToTarget,
+  startScroll,
+  watchReveals,
+} from "@/lib/scroll-engine";
 import { SITE_CONFIG } from "@/lib/site";
 
 function DownloadIcon() {
@@ -86,6 +95,8 @@ function CheckIcon() {
 
 const FOCUS_OUTLINE =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+const FOCUS_OUTLINE_ON_INK =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper";
 
 export default function LandingPage() {
   const [locale, setLocale] = useState<Locale>("id");
@@ -93,6 +104,7 @@ export default function LandingPage() {
     "idle",
   );
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const bookStageRef = useRef<BookStageHandle | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
 
@@ -117,9 +129,20 @@ export default function LandingPage() {
 
   const t = CONTENT[locale];
 
-  const handleAnchorClick = (hash: string) => (e: MouseEvent<HTMLAnchorElement>) => {
+  const handleAnchorClick =
+    (hash: string) => (e: MouseEvent<HTMLAnchorElement>) => {
+      e.preventDefault();
+      scrollToTarget(hash);
+    };
+
+  const handleWordmarkClick = (e: MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
-    scrollToTarget(hash);
+    bookStageRef.current?.jumpToProgress(0);
+  };
+
+  const handleFeaturesClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    bookStageRef.current?.jumpToProgress(0.2);
   };
 
   const handleCopySha256 = async () => {
@@ -150,313 +173,313 @@ export default function LandingPage() {
         ? t.privacy.sha256.manualFallback
         : t.privacy.sha256.copyLabel;
 
-  const navLinks = [
-    { href: "#features", label: t.nav.features },
-    { href: "#privacy", label: t.nav.privacy },
-    { href: "#install", label: t.nav.install },
-  ];
-
   return (
-    <div id="top" ref={rootRef} className="paper-sheet min-h-screen text-ink">
-      {/* Lightweight borderless sticky header */}
-      <header className="sticky top-0 z-40 h-14 bg-paper/85 backdrop-blur-sm md:h-16">
-        <div className="mx-auto flex h-full w-full max-w-[1280px] items-center justify-between gap-3 px-5 sm:px-8 lg:px-12">
+    <div id="top" ref={rootRef} className="min-h-screen bg-paper text-ink">
+      {/* Borderless sticky header */}
+      <header className="sticky top-0 z-40 h-14 bg-paper/88 backdrop-blur-sm md:h-16">
+        <div className="mx-auto flex h-full w-full max-w-[1360px] items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
           <a
             href="#hero"
-            onClick={handleAnchorClick("#hero")}
-            className={`inline-flex min-h-[40px] shrink-0 items-center gap-2 px-0.5 ${FOCUS_OUTLINE}`}
+            onClick={handleWordmarkClick}
+            className={`inline-flex min-h-[44px] shrink-0 items-center font-display text-[24px] leading-none text-ink md:text-[26px] ${FOCUS_OUTLINE}`}
           >
-            <span
-              aria-hidden="true"
-              className="block h-[6px] w-[6px] shrink-0 bg-ink"
-            />
-            <span className="font-display text-[13px] font-bold tracking-[0.04em] text-ink sm:text-[15px]">
-              NULIS
-            </span>
+            {SITE_CONFIG.appName}
           </a>
 
-          <nav
-            aria-label={t.nav.mainNavAria}
-            className="flex items-center gap-3 sm:gap-7"
-          >
-            {navLinks.map((item) => (
+          <div className="flex items-center gap-4 sm:gap-8">
+            <nav
+              aria-label={t.nav.mainNavAria}
+              className="flex items-center gap-3 sm:gap-7"
+            >
               <a
-                key={item.href}
-                href={item.href}
-                onClick={handleAnchorClick(item.href)}
-                className={`inline-flex min-h-[40px] items-center px-0.5 font-mono text-[12px] font-medium text-ink-secondary transition-colors hover:text-ink ${FOCUS_OUTLINE}`}
+                href="#features"
+                onClick={handleFeaturesClick}
+                className={`inline-flex min-h-[44px] items-center px-1 font-sans text-[14px] text-ink-muted transition-colors hover:text-ink ${FOCUS_OUTLINE}`}
               >
-                {item.label}
+                {t.nav.features}
               </a>
-            ))}
-          </nav>
+              <a
+                href="#privacy"
+                onClick={handleAnchorClick("#privacy")}
+                className={`inline-flex min-h-[44px] items-center px-1 font-sans text-[14px] text-ink-muted transition-colors hover:text-ink ${FOCUS_OUTLINE}`}
+              >
+                {t.nav.privacy}
+              </a>
+              <a
+                href="#install"
+                onClick={handleAnchorClick("#install")}
+                className={`inline-flex min-h-[44px] items-center px-1 font-sans text-[14px] text-ink-muted transition-colors hover:text-ink ${FOCUS_OUTLINE}`}
+              >
+                {t.nav.install}
+              </a>
+            </nav>
 
-          <div
-            role="group"
-            aria-label={t.nav.langToggleAria}
-            className="inline-flex shrink-0 items-center gap-0.5 bg-paper-subtle/90 p-0.5"
-          >
-            {(["id", "en"] as const).map((code) => {
-              const active = locale === code;
-              return (
-                <button
-                  key={code}
-                  type="button"
-                  onClick={() => setLocale(code)}
-                  aria-pressed={active}
-                  className={`min-h-[32px] min-w-[34px] cursor-pointer px-2 font-mono text-[11px] font-medium transition-colors sm:min-w-[38px] ${FOCUS_OUTLINE} ${
-                    active
-                      ? "bg-ink text-paper"
-                      : "text-ink-muted hover:text-ink"
-                  }`}
-                >
-                  {code.toUpperCase()}
-                </button>
-              );
-            })}
+            <div
+              role="group"
+              aria-label={t.nav.langToggleAria}
+              className="inline-flex shrink-0 items-center"
+            >
+              <button
+                type="button"
+                onClick={() => setLocale("id")}
+                aria-pressed={locale === "id"}
+                className={`inline-flex min-h-[44px] min-w-[34px] cursor-pointer items-center justify-center font-mono text-[12px] transition-colors ${FOCUS_OUTLINE} ${
+                  locale === "id"
+                    ? "text-ink underline decoration-1 underline-offset-4"
+                    : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                ID
+              </button>
+              <span
+                aria-hidden="true"
+                className="select-none font-mono text-[12px] text-ink-subtle"
+              >
+                /
+              </span>
+              <button
+                type="button"
+                onClick={() => setLocale("en")}
+                aria-pressed={locale === "en"}
+                className={`inline-flex min-h-[44px] min-w-[34px] cursor-pointer items-center justify-center font-mono text-[12px] transition-colors ${FOCUS_OUTLINE} ${
+                  locale === "en"
+                    ? "text-ink underline decoration-1 underline-offset-4"
+                    : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                EN
+              </button>
+            </div>
           </div>
         </div>
       </header>
 
-      <main>
-        {/* Hero */}
-        <section
-          id="hero"
-          className="mx-auto flex min-h-[calc(100svh-3.5rem)] w-full max-w-[1080px] flex-col items-center justify-center px-5 py-12 text-center md:min-h-[calc(100svh-4rem)] md:px-10 md:py-16"
-        >
-          <NulisLogoAnimation />
-
-          <h1 className="mt-4 font-display text-[1.875rem] font-normal leading-[1.15] tracking-[-0.02em] text-ink sm:text-[2.625rem] lg:text-[3.25rem]">
-            {SITE_CONFIG.slogan}
-          </h1>
-
-          <p className="mt-4 max-w-[540px] text-[1rem] leading-[1.6] text-ink-secondary sm:text-[1.0625rem] lg:text-[1.1875rem]">
-            {t.hero.subtitle}
-          </p>
-
-          <p className="mt-5 font-mono text-[12px] text-ink-graphite tabular-nums sm:text-[13px]">
-            {`v${SITE_CONFIG.version} · ${SITE_CONFIG.minAndroid} · ${t.hero.metaOffline}`}
-          </p>
-
-          <div className="mt-8 flex w-full max-w-[440px] flex-col items-stretch justify-center gap-3 sm:w-auto sm:max-w-none sm:flex-row sm:items-center">
-            <a
-              href="#install"
-              onClick={handleAnchorClick("#install")}
-              className={`inline-flex min-h-[48px] items-center justify-center bg-ink px-7 font-mono text-[13px] font-medium text-paper transition-colors hover:bg-ink-hover ${FOCUS_OUTLINE}`}
-            >
-              {t.hero.ctaPrimary}
-            </a>
-            <a
-              href="#features"
-              onClick={handleAnchorClick("#features")}
-              className={`inline-flex min-h-[48px] items-center justify-center bg-paper-subtle px-7 font-mono text-[13px] font-medium text-ink transition-colors hover:bg-paper-inset ${FOCUS_OUTLINE}`}
-            >
-              {t.hero.ctaSecondary}
-            </a>
-          </div>
-        </section>
-
-        {/* Pinned seamless 3D pixel book stage */}
+      <main className="-mt-14 md:-mt-16">
+        {/* Unified Hero + Pinned 3D Book Monograph Stage */}
         <BookStage
+          ref={bookStageRef}
+          hero={t.hero}
           features={t.features}
           locale={locale}
+          onInstallClick={handleAnchorClick("#install")}
         />
 
-        {/* Continuous borderless paper flow after the pinned stage */}
-        <div className="paper-sheet relative z-10">
-          <div className="mx-auto w-full max-w-[1080px] px-5 sm:px-8 lg:px-12">
-            {/* Honest Limitations */}
-            <section className="py-20 md:py-28">
+        {/* Architecture & Honest Limitations (40/60 editorial index) */}
+        <section className="py-24 md:py-36">
+          <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8 lg:px-12">
+            <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16">
               <div
                 data-reveal
-                className="bg-paper-subtle/60 px-6 py-8 md:px-10 md:py-10"
+                className="lg:sticky lg:top-28 lg:col-span-5 lg:self-start"
               >
-                <h3 className="font-display text-[1.125rem] font-normal leading-[1.25] text-ink sm:text-[1.35rem]">
-                  {t.features.limitations.heading}
-                </h3>
-                <ul className="mt-6 grid grid-cols-1 gap-x-10 gap-y-3 text-[14px] leading-[1.65] text-ink-secondary lg:grid-cols-2">
-                  {t.features.limitations.items.map((item) => (
-                    <li key={item} className="flex gap-2.5">
-                      <span
-                        aria-hidden="true"
-                        className="font-mono text-ink-graphite"
-                      >
-                        —
-                      </span>
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </section>
-
-            {/* 02 · Privacy */}
-            <section
-              id="privacy"
-              className="scroll-mt-16 py-20 md:py-28"
-            >
-              <div data-reveal>
-                <h2 className="font-display text-[1.5rem] font-normal leading-[1.2] tracking-[-0.015em] text-ink sm:text-[2rem]">
-                  {t.privacy.heading}
+                <h2 className="font-display text-[clamp(2.25rem,4.2vw,3.75rem)] font-normal leading-[1.04] tracking-[-0.02em] text-ink">
+                  {t.features.heading}
                 </h2>
-                <p className="mt-3 max-w-[600px] text-[1rem] leading-[1.65] text-ink-secondary sm:text-[1.0625rem]">
-                  {t.privacy.intro}
+                <p className="mt-5 max-w-[42ch] text-[15px] leading-[1.68] text-ink-secondary sm:text-[16px]">
+                  {t.features.intro}
                 </p>
               </div>
 
               <div
                 data-reveal
                 style={{ "--i": 1 } as CSSProperties}
-                className="mt-12 grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16"
+                className="lg:col-span-7"
               >
-                <div>
-                  <div className="flex items-center justify-between gap-3 border-b border-rule pb-3">
-                    <h3 className="font-display text-[1rem] font-normal text-ink sm:text-[1.125rem]">
-                      {t.privacy.neverUsed.title}
-                    </h3>
-                    <span className="bg-ink px-2 py-0.5 font-mono text-[12px] text-paper tabular-nums">
-                      {t.privacy.neverUsed.zeroBadge}
-                    </span>
-                  </div>
-                  <dl className="divide-y divide-rule">
-                    {t.privacy.neverUsed.items.map((row) => (
-                      <div
-                        key={row.label}
-                        className="flex items-start justify-between gap-4 py-4"
-                      >
-                        <div>
-                          <dt className="text-[15px] font-medium text-ink">
-                            {row.label}
-                          </dt>
-                          <dd className="mt-1 text-[14px] leading-[1.6] text-ink-secondary">
-                            {row.detail}
-                          </dd>
-                        </div>
-                        <span className="shrink-0 bg-paper-inset px-2 py-0.5 font-mono text-[11px] text-ink tabular-nums">
-                          {t.privacy.neverUsed.zeroBadge}
-                        </span>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-
-                <div className="flex flex-col">
-                  <div className="border-b border-rule pb-3">
-                    <h3 className="font-display text-[1rem] font-normal text-ink sm:text-[1.125rem]">
-                      {t.privacy.limitedAccess.title}
-                    </h3>
-                  </div>
-                  <dl className="divide-y divide-rule">
-                    {t.privacy.limitedAccess.items.map((row) => (
-                      <div key={row.label} className="py-4">
-                        <dt className="text-[15px] font-medium text-ink">
-                          {row.label}
-                        </dt>
-                        <dd className="mt-1 text-[14px] leading-[1.6] text-ink-secondary">
-                          {row.detail}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                  <p className="mt-6 text-[13px] leading-[1.6] text-ink-muted">
-                    {t.privacy.limitedAccess.androidxNote}
-                  </p>
-                </div>
-              </div>
-
-              <div
-                data-reveal
-                style={{ "--i": 2 } as CSSProperties}
-                className="mt-12 bg-paper-subtle/60 px-6 py-7 md:px-8 md:py-8"
-              >
-                <h3 className="text-[15px] font-medium text-ink">
-                  {t.privacy.transparentNotes.title}
+                <h3 className="font-sans text-[18px] font-medium leading-[1.35] text-ink">
+                  {t.features.limitations.heading}
                 </h3>
-                <ul className="mt-3 space-y-2.5 text-[14px] leading-[1.65] text-ink-secondary">
-                  {t.privacy.transparentNotes.items.map((item) => (
-                    <li key={item} className="flex gap-2.5">
+                <ul className="mt-6 space-y-4 text-[15px] leading-[1.68] text-ink-secondary">
+                  {t.features.limitations.items.map((item) => (
+                    <li key={item} className="flex gap-3">
                       <span
                         aria-hidden="true"
-                        className="font-mono text-ink-graphite"
+                        className="shrink-0 font-mono text-ink-muted"
                       >
-                        —
+                        -
                       </span>
                       <span>{item}</span>
                     </li>
                   ))}
                 </ul>
               </div>
+            </div>
+          </div>
+        </section>
 
+        {/* Privacy & SHA-256 Verification (40/60 editorial index) */}
+        <section id="privacy" className="scroll-mt-16 py-24 md:py-36">
+          <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8 lg:px-12">
+            <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16">
               <div
                 data-reveal
-                style={{ "--i": 3 } as CSSProperties}
-                className="mt-8 bg-paper-subtle/60 px-6 py-7 md:px-8 md:py-8"
+                className="lg:sticky lg:top-28 lg:col-span-5 lg:self-start"
               >
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <h3 className="text-[15px] font-medium text-ink">
-                      {t.privacy.sha256.title}
+                <h2 className="font-display text-[clamp(2.25rem,4.2vw,3.75rem)] font-normal leading-[1.04] tracking-[-0.02em] text-ink">
+                  {t.privacy.heading}
+                </h2>
+                <p className="mt-5 max-w-[42ch] text-[15px] leading-[1.68] text-ink-secondary sm:text-[16px]">
+                  {t.privacy.intro}
+                </p>
+              </div>
+
+              <div className="space-y-16 lg:col-span-7">
+                {/* Block A: Never Used with monumental zero */}
+                <div
+                  data-reveal
+                  className="flex flex-col gap-6 sm:flex-row sm:items-start sm:gap-10"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="shrink-0 font-display text-[clamp(4.5rem,8vw,7.5rem)] leading-[0.82] text-ink tabular-nums"
+                  >
+                    {t.privacy.neverUsed.zeroBadge}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-sans text-[18px] font-medium leading-[1.35] text-ink">
+                      {t.privacy.neverUsed.title}
                     </h3>
-                    <p className="mt-1 font-mono text-[13px] text-ink-muted">
-                      {SITE_CONFIG.apkFileName}
-                    </p>
+                    <dl className="mt-5 space-y-5">
+                      {t.privacy.neverUsed.items.map((row) => (
+                        <div key={row.label}>
+                          <dt className="text-[15px] font-medium text-ink">
+                            {row.label}
+                          </dt>
+                          <dd className="mt-1 text-[14.5px] leading-[1.65] text-ink-secondary">
+                            {row.detail}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                </div>
+
+                {/* Block B: Limited User-Initiated Access */}
+                <div data-reveal style={{ "--i": 1 } as CSSProperties}>
+                  <h3 className="font-sans text-[18px] font-medium leading-[1.35] text-ink">
+                    {t.privacy.limitedAccess.title}
+                  </h3>
+                  <dl className="mt-5 grid grid-cols-1 gap-x-10 gap-y-6 sm:grid-cols-2">
+                    {t.privacy.limitedAccess.items.map((row) => (
+                      <div key={row.label}>
+                        <dt className="text-[15px] font-medium text-ink">
+                          {row.label}
+                        </dt>
+                        <dd className="mt-1 text-[14.5px] leading-[1.65] text-ink-secondary">
+                          {row.detail}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p className="mt-6 text-[13.5px] leading-[1.65] text-ink-muted">
+                    {t.privacy.limitedAccess.androidxNote}
+                  </p>
+                </div>
+
+                {/* Block C: Transparent Notes */}
+                <div data-reveal style={{ "--i": 2 } as CSSProperties}>
+                  <h3 className="font-sans text-[18px] font-medium leading-[1.35] text-ink">
+                    {t.privacy.transparentNotes.title}
+                  </h3>
+                  <ul className="mt-5 space-y-3.5 text-[14.5px] leading-[1.65] text-ink-secondary">
+                    {t.privacy.transparentNotes.items.map((item) => (
+                      <li key={item} className="flex gap-3">
+                        <span
+                          aria-hidden="true"
+                          className="shrink-0 font-mono text-ink-muted"
+                        >
+                          -
+                        </span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* Block D: APK SHA-256 Verification */}
+                <div data-reveal style={{ "--i": 3 } as CSSProperties}>
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <h3 className="font-sans text-[18px] font-medium leading-[1.35] text-ink">
+                        {t.privacy.sha256.title}
+                      </h3>
+                      <p className="mt-1 font-mono text-[13px] text-ink-muted">
+                        {SITE_CONFIG.apkFileName}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleCopySha256}
+                      className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 self-start rounded-[4px] border border-ink/20 px-4 font-mono text-[12px] font-medium text-ink transition-colors hover:bg-ink hover:text-paper sm:self-auto ${FOCUS_OUTLINE}`}
+                    >
+                      {copyState === "copied" ? <CheckIcon /> : <CopyIcon />}
+                      <span>{copyLabel}</span>
+                    </button>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleCopySha256}
-                    className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 self-start bg-paper-inset px-5 font-mono text-[12px] font-medium text-ink transition-colors hover:bg-ink hover:text-paper sm:self-auto ${FOCUS_OUTLINE}`}
-                  >
-                    {copyState === "copied" ? <CheckIcon /> : <CopyIcon />}
-                    <span>{copyLabel}</span>
-                  </button>
-                </div>
+                  <span className="sr-only" aria-live="polite">
+                    {copyState === "copied"
+                      ? t.privacy.sha256.copiedLabel
+                      : copyState === "error"
+                        ? t.privacy.sha256.manualFallback
+                        : ""}
+                  </span>
 
-                <span className="sr-only" aria-live="polite">
-                  {copyState === "copied"
-                    ? t.privacy.sha256.copiedLabel
-                    : copyState === "error"
-                      ? t.privacy.sha256.manualFallback
-                      : ""}
-                </span>
-
-                <code className="mt-4 block select-all break-all bg-paper px-4 py-3 font-mono text-[13px] leading-[1.55] text-ink">
-                  {SITE_CONFIG.apkSha256}
-                </code>
-
-                <div className="mt-3 grid grid-cols-1 gap-3 font-mono text-[12px] text-ink-muted sm:grid-cols-2">
-                  <code className="break-all bg-paper px-3.5 py-2.5">
-                    {`sha256sum ${SITE_CONFIG.apkFileName}`}
+                  <code className="mt-4 block select-all break-all rounded-[4px] bg-paper-lift px-4 py-3.5 font-mono text-[13px] leading-[1.55] text-ink">
+                    {SITE_CONFIG.apkSha256}
                   </code>
-                  <code className="break-all bg-paper px-3.5 py-2.5">
-                    {`Get-FileHash ${SITE_CONFIG.apkFileName} -Algorithm SHA256`}
-                  </code>
+
+                  <div className="mt-3 space-y-1 font-mono text-[12px] leading-[1.6] text-ink-muted">
+                    <p className="break-all">
+                      <code>{`sha256sum ${SITE_CONFIG.apkFileName}`}</code>
+                    </p>
+                    <p className="break-all">
+                      <code>{`Get-FileHash ${SITE_CONFIG.apkFileName} -Algorithm SHA256`}</code>
+                    </p>
+                  </div>
                 </div>
               </div>
-            </section>
+            </div>
+          </div>
+        </section>
 
-            {/* 03 · Install */}
-            <section
-              id="install"
-              className="scroll-mt-16 py-20 md:py-28"
+        {/* Closing Install Band (full ink-black) */}
+        <section
+          id="install"
+          className="scroll-mt-16 bg-ink pt-20 pb-24 text-paper-on-ink md:pt-28 md:pb-32"
+        >
+          <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8 lg:px-12">
+            <p
+              aria-hidden="true"
+              className="select-none font-display text-[clamp(5.5rem,22vw,21rem)] leading-[0.82] tracking-[-0.04em] text-paper-on-ink"
             >
-              <div
-                data-reveal
-                className="bg-paper-subtle/60 px-6 py-14 text-center md:px-14 md:py-20"
-              >
-                <h2 className="font-display text-[1.5rem] font-normal leading-[1.2] tracking-[-0.015em] text-ink sm:text-[2rem]">
+              {SITE_CONFIG.appName}
+            </p>
+
+            <div className="mt-12 grid grid-cols-1 gap-10 md:mt-16 lg:grid-cols-12 lg:gap-12">
+              <div data-reveal className="lg:col-span-6">
+                <h2 className="font-display text-[clamp(2.25rem,4.2vw,3.75rem)] font-normal leading-[1.04] tracking-[-0.02em] text-paper-on-ink">
                   {t.install.heading}
                 </h2>
-                <p className="mx-auto mt-3 max-w-[540px] text-[1rem] leading-[1.65] text-ink-secondary sm:text-[1.0625rem]">
+                <p className="mt-4 max-w-[44ch] text-[15px] leading-[1.65] text-paper-on-ink-secondary sm:text-[16px]">
                   {t.install.description}
                 </p>
+                <p className="mt-5 font-mono text-[13px] text-paper-on-ink-muted tabular-nums">
+                  {`v${SITE_CONFIG.version} · ${SITE_CONFIG.minAndroid} · ${SITE_CONFIG.apkSizeLabel} · ${t.footer.licenseLabel}`}
+                </p>
+              </div>
 
-                <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
+              <div
+                data-reveal
+                style={{ "--i": 1 } as CSSProperties}
+                className="flex flex-col items-start lg:col-span-6"
+              >
+                <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
                   <a
                     href={SITE_CONFIG.apkDownloadUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`inline-flex min-h-[48px] items-center justify-center gap-2.5 bg-ink px-7 font-mono text-[13px] font-medium text-paper transition-colors hover:bg-ink-hover ${FOCUS_OUTLINE}`}
+                    className={`inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-[4px] bg-paper px-7 font-sans text-[14px] font-medium text-ink transition-colors hover:bg-paper-lift active:scale-[0.99] ${FOCUS_OUTLINE_ON_INK}`}
                   >
                     <DownloadIcon />
                     <span>{`${t.install.downloadCta} (v${SITE_CONFIG.version})`}</span>
@@ -466,53 +489,52 @@ export default function LandingPage() {
                     href={SITE_CONFIG.githubUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`inline-flex min-h-[48px] items-center justify-center gap-2.5 bg-paper px-7 font-mono text-[13px] font-medium text-ink transition-colors hover:bg-paper-inset ${FOCUS_OUTLINE}`}
+                    className={`inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-[4px] border border-paper/25 px-7 font-sans text-[14px] font-medium text-paper-on-ink transition-colors hover:bg-ink-surface-hover active:scale-[0.99] ${FOCUS_OUTLINE_ON_INK}`}
                   >
                     <span>{t.install.sourceCta}</span>
                     <ExternalLinkIcon />
                   </a>
                 </div>
 
-                <p className="mt-6 font-mono text-[12px] text-ink-muted tabular-nums sm:text-[13px]">
-                  {`v${SITE_CONFIG.version} · ${SITE_CONFIG.minAndroid} · ${SITE_CONFIG.apkSizeLabel} · ${t.footer.licenseLabel}`}
-                </p>
-
-                <div className="mx-auto mt-10 max-w-[600px] text-left">
-                  <h3 className="text-[14px] font-medium text-ink">
+                <div className="mt-10 max-w-[52ch]">
+                  <h3 className="font-sans text-[14px] font-medium text-paper-on-ink">
                     {t.install.upgradeNote.title}
                   </h3>
-                  <p className="mt-1.5 text-[14px] leading-[1.65] text-ink-secondary">
+                  <p className="mt-1.5 text-[14px] leading-[1.65] text-paper-on-ink-secondary">
                     {t.install.upgradeNote.body}
                   </p>
                 </div>
               </div>
-            </section>
+            </div>
           </div>
-        </div>
+        </section>
       </main>
 
-      <footer className="paper-sheet relative z-10 py-12 md:py-16">
-        <div className="mx-auto flex w-full max-w-[1080px] flex-col gap-3 px-5 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-12">
-          <p className="text-[14px] text-ink-muted">
-            {`${SITE_CONFIG.appName} · © 2026 ${SITE_CONFIG.creator} · ${t.footer.licenseLabel}`}
-          </p>
-          <div className="flex flex-wrap items-center gap-5">
-            <a
-              href={SITE_CONFIG.githubUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`inline-flex min-h-[44px] items-center px-1 text-[14px] text-ink-muted transition-colors hover:text-ink ${FOCUS_OUTLINE}`}
-            >
-              {t.footer.githubLabel}
-            </a>
-            <a
-              href={SITE_CONFIG.licenseUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`inline-flex min-h-[44px] items-center px-1 text-[14px] text-ink-muted transition-colors hover:text-ink ${FOCUS_OUTLINE}`}
-            >
-              {t.footer.licenseLabel}
-            </a>
+      {/* Unified Footer inside the #111110 closing band */}
+      <footer className="bg-ink pb-12 text-paper-on-ink md:pb-16">
+        <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8 lg:px-12">
+          <div className="flex flex-col gap-3 border-t border-rule-on-ink pt-8 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[14px] text-paper-on-ink-muted">
+              {`${SITE_CONFIG.appName} · © 2026 ${SITE_CONFIG.creator} · ${t.footer.licenseLabel}`}
+            </p>
+            <div className="flex flex-wrap items-center gap-5">
+              <a
+                href={SITE_CONFIG.githubUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`inline-flex min-h-[44px] items-center px-1 text-[14px] text-paper-on-ink-muted transition-colors hover:text-paper-on-ink ${FOCUS_OUTLINE_ON_INK}`}
+              >
+                {t.footer.githubLabel}
+              </a>
+              <a
+                href={SITE_CONFIG.licenseUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`inline-flex min-h-[44px] items-center px-1 text-[14px] text-paper-on-ink-muted transition-colors hover:text-paper-on-ink ${FOCUS_OUTLINE_ON_INK}`}
+              >
+                {t.footer.licenseLabel}
+              </a>
+            </div>
           </div>
         </div>
       </footer>
